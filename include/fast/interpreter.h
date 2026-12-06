@@ -615,25 +615,25 @@ class Interpreter {
     float mFogParams[4]{};
     float mLodParams[4]{};
 
-    // GPU vertex transform: history of recent model-view-projection matrices
-    // (aspect scale folded in) captured at vertex-load time. Each LoadedVertex
-    // references an entry; GfxSpTri1 maps the referenced entries onto the small
-    // per-draw matrix palette uploaded to the vertex shader.
-    static constexpr size_t MTX_HISTORY_SIZE = 64;
+    // A capture stays live as long as a loaded vertex references it. Include
+    // the rectangle scratch slots, which vertex-load commands can also address.
+    // One spare permits a capture before the incoming vertices replace old tags.
+    static constexpr size_t MTX_CAPTURE_COUNT = sizeof(RSP::loaded_vertices) / sizeof(LoadedVertex) + 1;
+    static_assert(MTX_CAPTURE_COUNT <= UINT8_MAX);
+    static constexpr uint8_t MTX_IDENTITY_SLOT = MTX_CAPTURE_COUNT;
+    static constexpr size_t MTX_HISTORY_SIZE = MTX_CAPTURE_COUNT + 1;
     float mMtxHistory[MTX_HISTORY_SIZE][4][4]{};
-    uint8_t mMtxHistoryHead = 0;
+    uint8_t mFreeMtxHistory[MTX_CAPTURE_COUNT]{};
+    uint8_t mFreeMtxHistoryCount = 0;
     uint8_t mMtxHistoryCurrent = 0;
     bool mMtxCurrentValid = false;
     float mMtxCurrentAspect = 1.0f;
-    uint8_t mMtxIdentityEntry = 0;
-    bool mMtxIdentityValid = false;
     // Per-batch mapping from history entry -> palette slot (-1 = not in palette)
     int8_t mBatchSlotForHistory[MTX_HISTORY_SIZE]{};
     uint8_t mBatchMtxCount = 0;
     TransformUniforms mTransform{};
 
-    uint8_t AppendMtxHistory(const float m[4][4], float aspectScale);
-    uint8_t GetIdentityMtxSlot();
+    uint8_t CaptureMtx(const float m[4][4], float aspectScale);
 
     // GPU palettization: the import in progress uploads raw CI indices instead of
     // decoded colors (palette lookup happens in the fragment shader).

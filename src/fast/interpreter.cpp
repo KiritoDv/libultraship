@@ -118,6 +118,9 @@ Interpreter::Interpreter() {
     mRsp = new RSP();
     mRdp = new RDP();
     mBufVbo = new float[MAX_TRI_BUFFER * (32 * 3)];
+    for (size_t i = 0; i < 4; i++) {
+        mMtxHistory[MTX_IDENTITY_SLOT][i][i] = 1.0f;
+    }
     memset(mBatchSlotForHistory, -1, sizeof(mBatchSlotForHistory));
     memset(mPaletteRingTexture, 0xFF, sizeof(mPaletteRingTexture));
 }
@@ -153,42 +156,34 @@ void Interpreter::Flush() {
     }
 }
 
-// Record a model-view-projection matrix (with the widescreen aspect scale folded
-// into its x output column) in the history ring. Entries stay valid long enough
-// for any vertex still in the RSP pool to be drawn; the ring is far deeper than
-// any realistic number of matrix loads within a vertex pool's lifetime.
-uint8_t Interpreter::AppendMtxHistory(const float m[4][4], float aspectScale) {
-    uint8_t slot = mMtxHistoryHead;
-    mMtxHistoryHead = (mMtxHistoryHead + 1) % MTX_HISTORY_SIZE;
+// Fold the widescreen aspect into the captured matrix's x output column.
+uint8_t Interpreter::CaptureMtx(const float m[4][4], float aspectScale) {
+    if (mFreeMtxHistoryCount == 0) {
+        bool referenced[MTX_HISTORY_SIZE]{};
+        for (const auto& vertex : mRsp->loaded_vertices) {
+            referenced[vertex.mtx_slot] = true;
+        }
+        for (size_t slot = 0; slot < MTX_CAPTURE_COUNT; ++slot) {
+            if (!referenced[slot]) {
+                mFreeMtxHistory[mFreeMtxHistoryCount++] = static_cast<uint8_t>(slot);
+            }
+        }
+    }
+
+    assert(mFreeMtxHistoryCount > 0);
+    const uint8_t slot = mFreeMtxHistory[--mFreeMtxHistoryCount];
+    // A pending triangle can still use the old palette mapping even after its
+    // loaded vertex slots have been overwritten.
+    if (mBatchSlotForHistory[slot] >= 0) {
+        Flush();
+    }
     for (int i = 0; i < 4; i++) {
         mMtxHistory[slot][i][0] = m[i][0] * aspectScale;
         mMtxHistory[slot][i][1] = m[i][1];
         mMtxHistory[slot][i][2] = m[i][2];
         mMtxHistory[slot][i][3] = m[i][3];
     }
-    if (mMtxIdentityValid && slot == mMtxIdentityEntry) {
-        mMtxIdentityValid = false;
-    }
-    if (mMtxCurrentValid && slot == mMtxHistoryCurrent) {
-        mMtxCurrentValid = false;
-    }
-    // A new entry at this slot invalidates any palette mapping that pointed here
-    if (mBatchSlotForHistory[slot] >= 0) {
-        Flush();
-    }
     return slot;
-}
-
-// Rectangle and s2dex paths write final clip coordinates directly into the
-// vertex pool; they reference an identity palette entry so the vertex shader
-// passes them through unchanged.
-uint8_t Interpreter::GetIdentityMtxSlot() {
-    if (!mMtxIdentityValid) {
-        static const float identity[4][4] = { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 }, { 0, 0, 0, 1 } };
-        mMtxIdentityEntry = AppendMtxHistory(identity, 1.0f);
-        mMtxIdentityValid = true;
-    }
-    return mMtxIdentityEntry;
 }
 
 // The color-combiner formula runs on the GPU; this latches its constant operands
@@ -2150,7 +2145,7 @@ void Interpreter::GfxSpMatrix(uint8_t parameters, const int32_t* addr) {
         mRsp->lights_changed = 1;
     }
     MatrixMul(mRsp->MP_matrix, mRsp->modelview_matrix_stack[mRsp->modelview_matrix_stack_size - 1], mRsp->P_matrix);
-    // The next vertex load captures the new MP matrix into the history ring
+    // The next vertex load captures the new MP matrix.
     mMtxCurrentValid = false;
 }
 
@@ -2199,7 +2194,7 @@ void Interpreter::GfxSpVertex(size_t n_vertices, size_t dest_index, const F3DVtx
     // matrix history once per matrix/aspect change and tag each vertex with it.
     const float aspectScale = AdjXForAspectRatio(1.0f);
     if (!mMtxCurrentValid || aspectScale != mMtxCurrentAspect) {
-        mMtxHistoryCurrent = AppendMtxHistory(mRsp->MP_matrix, aspectScale);
+        mMtxHistoryCurrent = CaptureMtx(mRsp->MP_matrix, aspectScale);
         mMtxCurrentAspect = aspectScale;
         mMtxCurrentValid = true;
     }
@@ -3632,7 +3627,7 @@ void Interpreter::GfxDrawRectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_
     struct LoadedVertex* ur = &mRsp->loaded_vertices[MAX_VERTICES + 3];
 
     // Final clip coordinates pass through the identity palette entry
-    const uint8_t identity_slot = GetIdentityMtxSlot();
+    const uint8_t identity_slot = MTX_IDENTITY_SLOT;
 
     ul->x = ulxf;
     ul->y = ulyf;
