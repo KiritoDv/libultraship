@@ -119,6 +119,31 @@ target_link_libraries(libultraship
 
 target_link_libraries(libultraship PRIVATE stb)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+    option(LUS_DEKO3D_DEBUG "Link the debug deko3d library" OFF)
+    if(LUS_DEKO3D_DEBUG)
+        target_link_libraries(libultraship PRIVATE uam_private deko3dd)
+    else()
+        target_link_libraries(libultraship PRIVATE uam_private deko3d)
+    endif()
+    target_include_directories(libultraship SYSTEM PUBLIC "${DEVKITPRO}/portlibs/switch/include")
+
+    set(dk_shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/fast/shaders/deko3d")
+    set(dk_template_source "")
+    function(embed_deko3d_shader name path)
+        set(shader "${dk_shader_dir}/${path}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader}")
+        file(READ "${shader}" content)
+        set(dk_template_source "${dk_template_source}constexpr const char* ${name} = R\"DKTPL(${content})DKTPL\";\n"
+            PARENT_SCOPE)
+    endfunction()
+    embed_deko3d_shader(kDefaultShader default.shader.glsl)
+    embed_deko3d_shader(kDefaultShaderCommon include/common.glsli)
+    embed_deko3d_shader(kDefaultShaderVertex include/fast3d_vs.glsli)
+    embed_deko3d_shader(kDefaultShaderPalette include/palette.glsli)
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/fast/deko3d_gpu_templates.inc" CONTENT "${dk_template_source}")
+endif()
+
 if (GFX_DEBUG_DISASSEMBLER)
     target_link_libraries(libultraship PRIVATE libgfxd)
 endif()

@@ -1,0 +1,38 @@
+@prism(type='fragment', name='Fast3D deko3d Common', version='1.0.0', description='Shared uniform blocks for the deko3d Fast3D vertex pipeline', author='Fast3D')
+
+// Uniform layout mirrors the C++ structs in deko3d_gpu_shader.h (std140).
+// UBO and sampler bindings use separate namespaces.
+layout(std140, binding = 0) uniform FrameUniforms {
+    int frame_count;
+    float noise_scale;
+} frameU;
+
+layout(std140, binding = 1) uniform DrawUniforms {
+    ivec4 tex_filter[2]; // slots 0..6, [0].xyzw = 0..3, [1].xyz = 4..6
+    vec4 misc;           // x = prim_depth, y = lod_max
+    vec4 inputs[6];
+    vec4 fog_color;
+    vec4 grayscale_color;
+    vec4 uv_transform[2];
+    vec4 tex_clamp[2];
+    vec4 fog_params;
+    vec4 palette_params[2];
+    vec4 lod_params;     // x = res scale, y = prim_lod_min, z = G_TD mode
+} drawU;
+
+
+layout(std140, binding = 2) uniform LightUniforms {
+    vec4 lights[96]; // 32 lights x [color+kind, model dir+kc, world pos+kq]
+    vec4 ambient;
+    vec4 lookat_x;
+    vec4 lookat_y;
+    vec4 texgen[2];
+    vec4 mv_rows[3];
+    vec4 mv_cols[3];
+    ivec4 num_lights;
+} lightU;
+
+layout(std140, binding = 3) uniform TransformUniforms {
+    vec4 mtx_palette[32]; // 8 slots x 4 vec4 rows
+    vec4 y_scale;
+} xformU;
