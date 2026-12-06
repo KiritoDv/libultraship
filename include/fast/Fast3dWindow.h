@@ -134,6 +134,9 @@ class Fast3dWindow : public Ship::Window {
 
   private:
     GfxRenderingAPI* mRenderingApi;
+#ifdef __SWITCH__
+    bool mSwitchWindowInitialized = false;
+#endif
     GfxWindowBackend* mWindowManagerApi;
     std::shared_ptr<Interpreter> mInterpreter = nullptr;
     std::shared_ptr<Ship::ConsoleVariable> mConsoleVariables;

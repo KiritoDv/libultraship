@@ -92,6 +92,10 @@ void Fast3dWindow::ShutdownNativeRenderer() {
     if (!mWindowManagerApi) {
         return;
     }
+    if (mSwitchWindowInitialized) {
+        SaveWindowToConfig();
+        mSwitchWindowInitialized = false;
+    }
     if (auto gui = GetGui()) {
         gui->ShutDownImGui(this);
     }
@@ -160,6 +164,9 @@ void Fast3dWindow::OnInit(const nlohmann::json& initArgs) {
     const std::string& windowTitle = GetContext() != nullptr ? GetContext()->GetShortName() : GetName();
     mInterpreter->Init(mWindowManagerApi, mRenderingApi, windowTitle.c_str(), isFullscreen, width, height, posX, posY,
                        GetConsoleVariables(), GetContext()->GetChildren().GetFirst<Ship::ResourceManager>());
+#ifdef __SWITCH__
+    mSwitchWindowInitialized = true;
+#endif
     mWindowManagerApi->SetFullscreenChangedCallback(OnFullscreenChanged);
     mWindowManagerApi->SetKeyboardCallbacks(KeyDown, KeyUp, AllKeysUp);
     mWindowManagerApi->SetMouseCallbacks(MouseButtonDown, MouseButtonUp);
