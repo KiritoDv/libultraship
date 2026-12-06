@@ -717,7 +717,7 @@ void GfxRenderingAPIOGL::UploadTextureMip(const uint8_t* rgba32_buf, uint32_t wi
     }
 }
 
-#ifdef USE_OPENGLES
+#ifndef GL_MIRROR_CLAMP_TO_EDGE
 #define GL_MIRROR_CLAMP_TO_EDGE 0x8743
 #endif
 
