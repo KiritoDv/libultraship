@@ -1207,7 +1207,7 @@ struct GfxRenderingAPIDeko3d::Impl {
             textures[id].isFramebuffer) {
             return;
         }
-        if (level == 0 && totalLevels > std::bit_width(std::max(w, h))) {
+        if (level == 0 && totalLevels > static_cast<uint32_t>(std::bit_width(std::max(w, h)))) {
             SPDLOG_ERROR("deko3d: invalid mip chain ({}x{}, {} levels)", w, h, totalLevels);
             return;
         }
@@ -1925,15 +1925,17 @@ struct GfxRenderingAPIDeko3d::Impl {
             }
             return bytes;
         };
-        const auto fits = [&](size_t needed) {
-            return size_t(AlignUp(cur->upload.offset, DK_UNIFORM_BUF_ALIGNMENT)) + needed <= cur->upload.size;
+        auto packetFits = [&](uint32_t uniformSize) {
+            const size_t bytes = uniformSize + vertexBytes;
+            const uint32_t alignment = uniformSize ? DK_UNIFORM_BUF_ALIGNMENT : 16;
+            return bytes == 0 || size_t(AlignUp(cur->upload.offset, alignment)) + bytes <= cur->upload.size;
         };
         uint32_t uniformSize = uniformBytes();
-        if (!fits(uniformSize + vertexBytes)) {
+        if (!packetFits(uniformSize)) {
             FlushAndWait();
             uniformSize = uniformBytes();
         }
-        if (!fits(uniformSize + vertexBytes)) {
+        if (!packetFits(uniformSize)) {
             SPDLOG_ERROR("deko3d: combined draw exceeds the upload ring ({} bytes)", uniformSize + vertexBytes);
             return;
         }
@@ -1941,7 +1943,8 @@ struct GfxRenderingAPIDeko3d::Impl {
         uint8_t* cpu = nullptr;
         DkGpuAddr gpu = 0;
         const size_t bytes = uniformSize + vertexBytes;
-        if (bytes && UploadAlloc(static_cast<uint32_t>(bytes), DK_UNIFORM_BUF_ALIGNMENT, &cpu, &gpu) == UINT32_MAX) {
+        const uint32_t alignment = uniformSize ? DK_UNIFORM_BUF_ALIGNMENT : 16;
+        if (bytes && UploadAlloc(static_cast<uint32_t>(bytes), alignment, &cpu, &gpu) == UINT32_MAX) {
             return;
         }
         if (!resident) {
