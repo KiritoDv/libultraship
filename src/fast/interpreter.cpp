@@ -2226,6 +2226,7 @@ void Interpreter::GfxSpVertex(size_t n_vertices, size_t dest_index, const F3DVtx
                 CalculateNormalDir(&mRsp->lookat[0], mRsp->current_lookat_coeffs[0]);
                 CalculateNormalDir(&mRsp->lookat[1], mRsp->current_lookat_coeffs[1]);
                 mRsp->lights_changed = false;
+                mDirectionalLightingValid = false;
             }
 
             d->normal[0] = vn->n[0];
@@ -2704,7 +2705,8 @@ void Interpreter::GfxSpTri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx
     // Latch lighting/texgen uniforms for the vertex shader. Light directions are
     // model-space coefficients computed at vertex-load time (CalculateNormalDir);
     // a change mid-batch flushes the queued triangles first.
-    if (cc_options & SHADER_OPT(LIGHTING)) {
+    const bool plainDirectional = (cc_options & (SHADER_OPT(POINT_LIGHTING) | SHADER_OPT(TEXGEN))) == 0;
+    if ((cc_options & SHADER_OPT(LIGHTING)) && !(plainDirectional && mDirectionalLightingValid)) {
         LightingUniforms lu = {};
         int numLights = mRsp->current_num_lights - 1;
         if (numLights < 0) {
@@ -2799,6 +2801,7 @@ void Interpreter::GfxSpTri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx
             mLatchedLighting = lu;
         }
         mRapi->SetLightingUniforms(lu);
+        mDirectionalLightingValid = plainDirectional;
     }
 
     // Per-draw vertex-pipeline constants: the UV tile transform and clamp bounds
@@ -3078,6 +3081,7 @@ void Interpreter::GfxSpMovememF3dex2(uint8_t index, uint8_t offset, const void* 
             if (lightidx >= 0 && lightidx <= MAX_LIGHTS) { // skip lookat
                 // NOTE: reads out of bounds if it is an ambient light
                 memcpy(mRsp->current_lights + lightidx, data, sizeof(F3DLight));
+                mDirectionalLightingValid = false;
             } else if (lightidx < 0) {
                 memcpy(mRsp->lookat + offset / 24, data, sizeof(F3DLight_t)); // TODO Light?
             }
@@ -3105,6 +3109,7 @@ void Interpreter::GfxSpMovememF3d(uint8_t index, uint8_t offset, const void* dat
         case F3DEX_G_MV_L7:
             // NOTE: reads out of bounds if it is an ambient light
             memcpy(mRsp->current_lights + (index - F3DEX_G_MV_L0) / 2, data, sizeof(F3DLight_t));
+            mDirectionalLightingValid = false;
             break;
     }
 }
@@ -3114,6 +3119,7 @@ void Interpreter::GfxSpMovewordF3dex2(uint8_t index, uint16_t offset, uintptr_t 
         case G_MW_NUMLIGHT:
             mRsp->current_num_lights = data / 24 + 1; // add ambient light
             mRsp->lights_changed = true;
+            mDirectionalLightingValid = false;
             break;
         case G_MW_FOG:
             mRsp->fog_mul = (int16_t)(data >> 16);
@@ -3140,6 +3146,7 @@ void Interpreter::GfxSpMovewordF3d(uint8_t index, uint16_t offset, uintptr_t dat
             // The 31st bit is a flag that lights should be recalculated
             mRsp->current_num_lights = (data - 0x80000000U) / 32;
             mRsp->lights_changed = true;
+            mDirectionalLightingValid = false;
             break;
         case G_MW_FOG:
             mRsp->fog_mul = (int16_t)(data >> 16);
@@ -5813,6 +5820,7 @@ void Interpreter::SpReset() {
     mRsp->modelview_matrix_stack_size = 1;
     mRsp->current_num_lights = 2;
     mRsp->lights_changed = true;
+    mDirectionalLightingValid = false;
     mMtxCurrentValid = false;
     mRsp->lookat[0].dir[0] = 0;
     mRsp->lookat[0].dir[1] = 127;
@@ -5842,6 +5850,7 @@ void Interpreter::Init(class GfxWindowBackend* wapi, class GfxRenderingAPI* rapi
                        std::shared_ptr<Ship::ResourceManager> resourceManager) {
     mWapi = wapi;
     mRapi = rapi;
+    mDirectionalLightingValid = false;
     mResourceManager = std::move(resourceManager);
     sResourceManager = mResourceManager;
     mConsoleVariable = std::move(consoleVariable);

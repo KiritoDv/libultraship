@@ -604,6 +604,8 @@ class Interpreter {
     // Last lighting/texgen uniforms handed to the backend; a change mid-batch
     // forces a flush so queued triangles keep their values.
     LightingUniforms mLatchedLighting{};
+    // The backend still holds the block for the current directional lights.
+    bool mDirectionalLightingValid = false;
     // Per-draw vertex-pipeline constants (UV transform, clamp bounds, fog factor
     // source), latched in GfxSpTri1 with the same flush-on-change rule and copied
     // into the combiner uniforms at flush time.
