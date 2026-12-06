@@ -28,6 +28,9 @@
 #include <SDL3/SDL.h>
 #include "fast/backends/gfx_metal.h"
 #include "ship/utils/macUtils.h"
+#elif defined(__SWITCH__)
+#include <SDL3/SDL.h>
+#include <glad/glad.h>
 #else
 #include <SDL3/SDL.h>
 #define GL_GLEXT_PROTOTYPES 1
@@ -470,7 +473,16 @@ void GfxWindowBackendSDL::Init(const char* gameName, const char* gfxApiName, boo
 
         mCtx = SDL_GL_CreateContext(mWnd);
 
+#ifdef __SWITCH__
+        if (!mCtx || !SDL_GL_MakeCurrent(mWnd, mCtx)) {
+            throw std::runtime_error(std::string("Could not activate the SDL OpenGL context: ") + SDL_GetError());
+        }
+        if (!gladLoadGLLoader([](const char* name) { return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name)); })) {
+            throw std::runtime_error("Could not load the Switch OpenGL entry points");
+        }
+#else
         SDL_GL_MakeCurrent(mWnd, mCtx);
+#endif
         SDL_GL_SetSwapInterval(mVsyncEnabled ? 1 : 0);
 
         window_impl.Opengl = { mWnd, mCtx };
