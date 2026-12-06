@@ -2210,6 +2210,8 @@ void Interpreter::GfxSpVertex(size_t n_vertices, size_t dest_index, const F3DVtx
         d->y = v->ob[1];
         d->z = v->ob[2];
         d->w = 1.0f;
+        d->clip_z = v->ob[0] * mRsp->MP_matrix[0][2] + v->ob[1] * mRsp->MP_matrix[1][2] +
+                    v->ob[2] * mRsp->MP_matrix[2][2] + mRsp->MP_matrix[3][2];
         d->mtx_slot = mMtxHistoryCurrent;
 
         short U = v->tc[0] * mRsp->texture_scaling_factor.s >> 16;
@@ -3620,25 +3622,25 @@ void Interpreter::GfxDrawRectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_
 
     ul->x = ulxf;
     ul->y = ulyf;
-    ul->z = -1.0f;
+    ul->z = ul->clip_z = -1.0f;
     ul->w = 1.0f;
     ul->mtx_slot = identity_slot;
 
     ll->x = ulxf;
     ll->y = lryf;
-    ll->z = -1.0f;
+    ll->z = ll->clip_z = -1.0f;
     ll->w = 1.0f;
     ll->mtx_slot = identity_slot;
 
     lr->x = lrxf;
     lr->y = lryf;
-    lr->z = -1.0f;
+    lr->z = lr->clip_z = -1.0f;
     lr->w = 1.0f;
     lr->mtx_slot = identity_slot;
 
     ur->x = lrxf;
     ur->y = ulyf;
-    ur->z = -1.0f;
+    ur->z = ur->clip_z = -1.0f;
     ur->w = 1.0f;
     ur->mtx_slot = identity_slot;
 
@@ -4567,8 +4569,8 @@ bool gfx_branch_z_otr_handler_f3dex2(F3DGfx** cmd0) {
 
     (*cmd0)++;
 
-    if (gfx->mRsp->loaded_vertices[vbidx].z <= zval ||
-        (gfx->mRsp->extra_geometry_mode & G_EX_ALWAYS_EXECUTE_BRANCH) != 0) {
+    if ((gfx->mRsp->extra_geometry_mode & G_EX_ALWAYS_EXECUTE_BRANCH) != 0 ||
+        gfx->mRsp->loaded_vertices[vbidx].clip_z <= zval) {
         uint64_t hash = ((uint64_t)(*cmd0)->words.w0 << 32) + (*cmd0)->words.w1;
 
         F3DGfx* gfx = (F3DGfx*)sResourceManager->GetResourceRawPointer(hash);

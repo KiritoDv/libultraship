@@ -250,6 +250,7 @@ struct LoadedVertex {
     // the matrix-palette entry selected by mtx_slot. Rectangle/s2dex paths store
     // final clip coordinates here and reference the identity palette entry.
     float x, y, z, w;
+    float clip_z; // Load-time depth for the CPU display-list branch.
     float u, v;
     struct RGBA color;
     // Raw signed vertex normal (when G_LIGHTING); consumed by the vertex shader
