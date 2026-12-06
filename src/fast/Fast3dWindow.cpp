@@ -100,8 +100,14 @@ void Fast3dWindow::ShutdownNativeRenderer() {
         gui->ShutDownImGui(this);
     }
     // Retire deko3d and release the swapchain before SDL destroys its window.
-    static_cast<GfxRenderingAPIDeko3d*>(mRenderingApi)->Shutdown();
-    mInterpreter->Destroy();
+    if (mRenderingApi) {
+        static_cast<GfxRenderingAPIDeko3d*>(mRenderingApi)->Shutdown();
+    }
+    if (mInterpreter->mWapi) {
+        mInterpreter->Destroy();
+        mInterpreter->mWapi = nullptr;
+        mInterpreter->mRapi = nullptr;
+    }
     delete mRenderingApi;
     delete mWindowManagerApi;
     mRenderingApi = nullptr;
