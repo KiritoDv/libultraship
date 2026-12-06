@@ -261,6 +261,8 @@ void Fast3dWindow::SetTextureFilter(FilteringMode filteringMode) {
 }
 
 void Fast3dWindow::EnableSRGBMode() {
+    // Flush old draws and retire their cached combiner-program references.
+    mInterpreter->ShaderCacheClear();
     mInterpreter->mRapi->SetSrgbMode();
 }
 

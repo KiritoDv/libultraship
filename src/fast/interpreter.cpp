@@ -732,6 +732,11 @@ void Interpreter::TextureCacheClear() {
 }
 
 void Interpreter::ShaderCacheClear() {
+    Flush();
+    mColorCombinerPool.clear();
+    mPrevCombiner = mColorCombinerPool.end();
+    mPendingCombiner = nullptr;
+    mRenderingState.mShaderProgram = nullptr;
     mRapi->ClearShaderCache();
 }
 
@@ -6422,13 +6427,7 @@ extern "C" void gfx_texture_cache_clear() {
 }
 
 extern "C" void gfx_shader_cache_clear() {
-    auto instance = Fast::mInstance.lock().get();
-    instance->Flush();
-    instance->mColorCombinerPool.clear();
-    instance->mPrevCombiner = Fast::mInstance.lock().get()->mColorCombinerPool.end();
-    instance->mPendingCombiner = nullptr;
-    instance->mRenderingState.mShaderProgram = nullptr;
-    instance->mRapi->ClearShaderCache();
+    Fast::mInstance.lock()->ShaderCacheClear();
 }
 
 extern "C" void gfx_register_fb_texture(const void* cpuAddr, int fbId) {
